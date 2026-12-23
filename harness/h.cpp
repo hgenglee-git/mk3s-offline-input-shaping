@@ -8,7 +8,7 @@ std::vector<std::pair<double,int>> tr[4];void do_step(int p){pos[p]+=dir[p];tr[p
 double lcdb=0,lcdT=100,lcdn=0;double bed=0;double fa=-1,fb=-1;int fav,fbv;double pause2=-1,res2=-1;
 void do_dir(int p,int v){int a=p-10;int inv[4]={1,0,1,0};dir[a]=(v==inv[a])?-1:1;}
 void adv(double us){double end=now+us;while(is_playback_active){if(nextisr<0)nextisr=now+OCR1A*.5;if(nextisr>end)break;now=nextisr;is_playback_isr_step();nextisr=now+OCR1A*.5;}now=end;}
-int SdFile::readRaw(void*b,int n){if(failread>=0&&reads++==failread)return -1;return fread(b,1,n,f);}
+int slown=-1;double slowms=0;int SdFile::readRaw(void*b,int n){static int k=0;if(k++==slown)adv(slowms*1000);if(failread>=0&&reads++==failread)return -1;return fread(b,1,n,f);}
 long st_get_position(int a){return pos[a];}
 void st_set_position(long*p){for(int i=0;i<4;i++)pos[i]=p[i];} void plan_set_position_curposXYZE(){} void st_synchronize(){}
 void lcd_setstatuspgm(const char*s){st=s;printf("  LCD t=%.1fms: %s\n",now/1000,s);} void lcd_return_to_status(){}
@@ -17,7 +17,7 @@ void lcd_update(int){EV(pause_at,is_playback_request_pause())EV(resume_at,is_pla
 void manage_heater(){adv(50);} void manage_inactivity(bool){adv(50);} void wdt_reset(){}
 void disable_heater(){heatoff=true;} void disable_x(){}void disable_y(){}void disable_e0(){} bool get_temp_error(){return 0;} unsigned long _millis(){return now/1000;} void setTargetHotend(float t){hot=t;} void setTargetBed(float t){bed=(int)t;} float degTargetHotend(uint8_t){return hot;} float degTargetBed(){return bed;}
 void crashdet_use_eeprom_setting(){tmc2130_sg_stop_on_crash=1;} void print_stop(bool,bool){stopcalled=true;}
-int main(int c,char**v){for(int i=2;i<c;i++){std::string s=v[i];double x=atof(s.substr(s.find('=')+1).c_str());if(s[0]=='p')pause_at=x;if(s[0]=='r')resume_at=x;if(s[0]=='s')stop_at=x;if(s[0]=='w')pwr_at=x;if(s[0]=='f')failread=x;if(s[0]=='m'){mbl.active=1;mbl.off=x;pos[2]=lround(x*400);}if(s[0]=='x')pos[0]=x;if(s[0]=='l')lcdb=x;if(s[0]=='o')lcdn=x*1000;if(s[0]=='T')lcdT=x;if(s[0]=='q')pause2=x;if(s[0]=='R')res2=x;if(s[0]=='P'){pos[0]=5000;pos[1]=5000;pos[2]=10000;}if(s[0]=='W'){WX=x;pos[0]=lround(x*100);}if(s[0]=='a'){fa=x;fav=atoi(strchr(v[i],',')+1);}if(s[0]=='b'){fb=x;fbv=atoi(strchr(v[i],',')+1);}}
+int main(int c,char**v){for(int i=2;i<c;i++){std::string s=v[i];double x=atof(s.substr(s.find('=')+1).c_str());if(s[0]=='p')pause_at=x;if(s[0]=='r')resume_at=x;if(s[0]=='s')stop_at=x;if(s[0]=='w')pwr_at=x;if(s[0]=='f')failread=x;if(s[0]=='m'){mbl.active=1;mbl.off=x;pos[2]=lround(x*400);}if(s[0]=='x')pos[0]=x;if(s[0]=='l')lcdb=x;if(s[0]=='o')lcdn=x*1000;if(s[0]=='T')lcdT=x;if(s[0]=='q')pause2=x;if(s[0]=='R')res2=x;if(s[0]=='D')slown=x;if(s[0]=='S')slowms=x;if(s[0]=='P'){pos[0]=5000;pos[1]=5000;pos[2]=10000;}if(s[0]=='W'){WX=x;pos[0]=lround(x*100);}if(s[0]=='a'){fa=x;fav=atoi(strchr(v[i],',')+1);}if(s[0]=='b'){fb=x;fbv=atoi(strchr(v[i],',')+1);}}
  long p0[4];memcpy(p0,pos,sizeof p0);
  long before[4];int r=is_playback_run(v[1]);
  printf("ret=%d t=%.1fms print_stop=%d heatoff=%d final(XYZE set)=%ld,%ld,%ld,%ld\n",r,now/1000,stopcalled,heatoff,pos[0],pos[1],pos[2],pos[3]);
