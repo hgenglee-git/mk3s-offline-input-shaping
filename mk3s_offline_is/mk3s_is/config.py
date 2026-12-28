@@ -35,10 +35,23 @@ class MachineConfig:
     bed_min: Tuple[float, float, float] = (0.0, -4.0, 0.0)
     bed_max: Tuple[float, float, float] = (255.0, 212.5, 210.0)
 
+    # What the board player can output per axis. Pressure advance is added after speed planning, so max_vel /
+    # max_accel do not cover the finished E steps. player_extra_steps: steps per slot is_playback.cpp may add
+    # itself (X/Y skew 1, Z mesh 1 + Live Z 1).
+    max_step_khz: Tuple[float, float, float, float] = (40.0, 40.0, 40.0, 40.0)
+    player_extra_steps: Tuple[int, int, int, int] = (1, 1, 2, 0)
+
     # Optional overrides (e.g., to test higher IS acceleration than G-code M201/M204)
     accel_xy_override: Optional[float] = None
     vel_xy_override: Optional[float] = None
     jerk_xy_override: Optional[float] = None
+
+    def max_steps_per_slot(self, slot_us: int) -> Tuple[int, ...]:
+        """Most steps (X, Y, Z, E) one slot of the timetable may contain on this machine."""
+        return tuple(
+            max(1, min(127, int(khz * slot_us / 1000.0 + 1e-6) - extra))
+            for khz, extra in zip(self.max_step_khz, self.player_extra_steps)
+        )
 
     def effective_max_accel(self, accel: Tuple[float, float, float, float]) -> Tuple[float, float, float, float]:
         if self.accel_xy_override is not None:
