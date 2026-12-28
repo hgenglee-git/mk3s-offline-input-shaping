@@ -5,11 +5,31 @@ from __future__ import annotations
 from pathlib import Path
 from typing import List, Tuple, Union
 
+import numpy as np
+
 from .config import MachineConfig, ShaperConfig
 from .format_ist import EventRecord, IstHeader, write_ist_file
 from .gcode_parser import ParseResult
 from .planner import PlannedTrajectory
 from .pressure_advance import ShapedSampledData, shape_and_sample
+
+
+class StepRateError(ValueError):
+    """Raised when a finished timetable needs more steps per slot than the board player can output."""
+
+
+def check_step_rate(sampled: ShapedSampledData, machine: MachineConfig, slot_us: int) -> None:
+    """Refuse timetables that fit the file format (127 steps) but not the board (40 kHz on the MK3S)."""
+    limits = machine.max_steps_per_slot(slot_us)
+    for axis, col, limit in zip("XYZE", (0, 1, 3, 2), limits):  # deltas are stored as (dX, dY, dE, dZ)
+        steps = np.abs(sampled.deltas_xyez[:, col])
+        if steps.size and int(steps.max()) > limit:
+            slot = int(np.argmax(steps > limit))
+            hint = "raise --pa-smooth, or lower K / acceleration" if axis == "E" else "lower the speed"
+            raise StepRateError(
+                f"{axis} needs {int(steps.max())} steps in one slot (first over the limit at {slot * slot_us * 1e-6:.3f} s), "
+                f"limit {limit}: {hint}"
+            )
 
 
 def build_ist_and_wrapper(
@@ -23,6 +43,7 @@ def build_ist_and_wrapper(
 ) -> Tuple[ShapedSampledData, IstHeader]:
     """Shape, sample, write .ist v0.1 file, and optionally emit wrapper _is.gcode."""
     sampled = shape_and_sample(traj, machine.steps_per_mm, shaper_cfg)
+    check_step_rate(sampled, machine, shaper_cfg.slot_us)
     dt = shaper_cfg.dt_s
     t_align_offset = sampled.t_pad_pre_s + sampled.aligned_shapers.t_ref_s
 
